@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador de Ciudad</title>
+  <meta name="description" content="Simulador de ciudad: política, economía, sociedad, cultura, comercio exterior y más." />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/normalize/8.0.1/normalize.min.css" integrity="sha512-NhSC1YmyruXifcj/KFRWoC561YpHpc5Jtzgvbuzx5V9jC2V6aSN8c+7zJQ5Gci0z+Xr+4ZB1A7r3eN2y5j0ZQw==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <style>
+    :root{
+      --bg:#0b1020; --panel:#131833; --panel-2:#171d3f; --muted:#9ea6c7; --text:#f2f5ff; --accent:#7dd3fc; --accent-2:#a78bfa; --ok:#34d399; --warn:#fbbf24; --bad:#f87171;
+    }
+    html,body{height:100%;}
+    body{background:linear-gradient(180deg, var(--bg), #0f1530 50%, #0b1020); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,'Helvetica Neue',Arial,'Noto Sans',sans-serif;}
+    .app{max-width:1200px; margin:0 auto; padding:24px;}
+    header{display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px;}
+    h1{font-size:1.6rem; margin:0; letter-spacing:.3px}
+    .tag{background:linear-gradient(90deg,var(--accent),var(--accent-2)); color:#0a0a0a; padding:.35rem .6rem; border-radius:999px; font-weight:700; font-size:.85rem}
+    .grid{display:grid; grid-template-columns: 360px 1fr; gap:16px;}
+    .card{background:linear-gradient(180deg, var(--panel), var(--panel-2)); border:1px solid rgba(255,255,255,.06); border-radius:16px; box-shadow:0 10px 30px rgba(0,0,0,.35);}
+    .card h2{margin:0 0 12px 0; font-size:1.1rem}
+    .card .content{padding:16px;}
+    .controls{display:grid; gap:12px;}
+    .row{display:grid; gap:8px}
+    label{font-size:.9rem; color:var(--muted)}
+    select, input[type="number"], input[type="text"]{width:100%; background:#0f1530; color:var(--text); border:1px solid rgba(255,255,255,.12); border-radius:10px; padding:.55rem .6rem}
+    .range-row{display:grid; grid-template-columns: 1fr 60px; gap:8px; align-items:center}
+    input[type="range"]{accent-color: var(--accent);}
+    .twocol{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+    .metrics{display:grid; grid-template-columns:repeat(3,1fr); gap:12px}
+    .metric{background:#0f1530; border:1px solid rgba(255,255,255,.06); padding:12px; border-radius:12px}
+    .metric .label{font-size:.8rem; color:var(--muted)}
+    .metric .value{font-size:1.4rem; font-weight:800;}
+    .chips{display:flex; flex-wrap:wrap; gap:8px}
+    .chip{background:#0f1530; border:1px dashed rgba(255,255,255,.15); padding:.35rem .55rem; border-radius:999px; font-size:.8rem}
+    .actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:8px}
+    button{background:linear-gradient(90deg, var(--accent), var(--accent-2)); border:none; color:#0a0a0a; padding:.6rem .9rem; font-weight:800; border-radius:12px; cursor:pointer}
+    button.ghost{background:#0f1530; color:var(--text); border:1px solid rgba(255,255,255,.15)}
+    .footer{display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; padding:12px 16px; border-top:1px dashed rgba(255,255,255,.12); font-size:.85rem; color:var(--muted)}
+    .note{font-size:.85rem; color:var(--muted)}
+    details{border:1px dashed rgba(255,255,255,.15); border-radius:12px; padding:10px}
+    summary{cursor:pointer}
+    canvas{background:#0a0f25; border-radius:12px; padding:8px}
+    .kbd{background:#0f1530; border:1px solid rgba(255,255,255,.15); border-bottom-width:2px; padding:.1rem .35rem; border-radius:6px}
+    @media (max-width: 980px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div style="display:flex; align-items:center; gap:10px">
+        <h1>🏙️ Simulador de Ciudad</h1>
+        <span class="tag">v1.0</span>
+      </div>
+      <div class="actions">
+        <button id="btn-run-year">Simular 1 año</button>
+        <button id="btn-run-10">Simular 10 años</button>
+        <button id="btn-reset" class="ghost">Reiniciar</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- CONTROLES -->
+      <section class="card">
+        <div class="content">
+          <h2>Parámetros de la Ciudad</h2>
+          <div class="controls">
+            <div class="row">
+              <label>Nombre de la ciudad</label>
+              <input id="cityName" type="text" value="Nueva Aurora" />
+            </div>
+
+            <div class="twocol">
+              <div class="row">
+                <label>Sistema político</label>
+                <select id="political">
+                  <option value="democracy">Democracia</option>
+                  <option value="authoritarian">Autoritario</option>
+                  <option value="federal">Federal</option>
+                  <option value="theocracy">Teocracia</option>
+                  <option value="anarchy">Anarquía</option>
+                </select>
+              </div>
+              <div class="row">
+                <label>Sistema económico</label>
+                <select id="economic">
+                  <option value="market">Mercado</option>
+                  <option value="mixed" selected>Mixto</option>
+                  <option value="command">Planificado</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="twocol">
+              <div class="row range-row">
+                <div>
+                  <label>Impuesto total (%)</label>
+                  <input id="tax" type="range" min="0" max="80" step="1" value="25" />
+                </div>
+                <input id="taxOut" type="number" min="0" max="80" value="25" />
+              </div>
+              <div class="row range-row">
+                <div>
+                  <label>Gasto social (%)</label>
+                  <input id="welfare" type="range" min="0" max="60" step="1" value="20" />
+                </div>
+                <input id="welfareOut" type="number" min="0" max="60" value="20" />
+              </div>
+            </div>
+
+            <div class="twocol">
+              <div class="row range-row">
+                <div>
+                  <label>Regulación (0–100)</label>
+                  <input id="regulation" type="range" min="0" max="100" step="1" value="50" />
+                </div>
+                <input id="regulationOut" type="number" min="0" max="100" value="50" />
+              </div>
+              <div class="row range-row">
+                <div>
+                  <label>Corrupción (0–100)</label>
+                  <input id="corruption" type="range" min="0" max="100" step="1" value="20" />
+                </div>
+                <input id="corruptionOut" type="number" min="0" max="100" value="20" />
+              </div>
+            </div>
+
+            <div class="twocol">
+              <div class="row">
+                <label>Tipo de sociedad</label>
+                <select id="society">
+                  <option value="individualist">Individualista</option>
+                  <option value="collectivist">Colectivista</option>
+                  <option value="pluralist" selected>Pluralista</option>
+                  <option value="traditionalist">Tradicionalista</option>
+                </select>
+              </div>
+              <div class="row range-row">
+                <div>
+                  <label>Apertura cultural (0–100)</label>
+                  <input id="openness" type="range" min="0" max="100" step="1" value="60" />
+                </div>
+                <input id="opennessOut" type="number" min="0" max="100" value="60" />
+              </div>
+            </div>
+
+            <div class="twocol">
+              <div class="row range-row">
+                <div>
+                  <label>Educación (% PIB)</label>
+                  <input id="education" type="range" min="0" max="15" step="0.5" value="5" />
+                </div>
+                <input id="educationOut" type="number" min="0" max="15" step="0.5" value="5" />
+              </div>
+              <div class="row range-row">
+                <div>
+                  <label>Artes y cultura (% PIB)</label>
+                  <input id="arts" type="range" min="0" max="5" step="0.5" value="1" />
+                </div>
+                <input id="artsOut" type="number" min="0" max="5" step="0.5" value="1" />
+              </div>
+            </div>
+
+            <div class="twocol">
+              <div class="row range-row">
+                <div>
+                  <label>Recursos naturales (0–100)</label>
+                  <input id="resources" type="range" min="0" max="100" step="1" value="40" />
+                </div>
+                <input id="resourcesOut" type="number" min="0" max="100" value="40" />
+              </div>
+              <div class="row range-row">
+                <div>
+                  <label>Población (millones)</label>
+                  <input id="population" type="range" min="0.1" max="50" step="0.1" value="5" />
+                </div>
+                <input id="populationOut" type="number" min="0.1" max="50" step="0.1" value="5" />
+              </div>
+            </div>
+
+            <details>
+              <summary>⚙️ Comercio exterior y sectores productivos</summary>
+              <div class="twocol" style="margin-top:10px">
+                <div class="row">
+                  <label>Principal exportación</label>
+                  <select id="exportSector">
+                    <option value="agri">Agro</option>
+                    <option value="mining" selected>Minería</option>
+                    <option value="manufacturing">Manufactura</option>
+                    <option value="services">Servicios</option>
+                    <option value="tech">Tecnología</option>
+                  </select>
+                </div>
+                <div class="row">
+                  <label>Principal importación</label>
+                  <select id="importSector">
+                    <option value="capital" selected>Bienes de capital</option>
+                    <option value="consumer">Bienes de consumo</option>
+                    <option value="energy">Energía</option>
+                    <option value="food">Alimentos</option>
+                    <option value="tech">Tecnología</option>
+                  </select>
+                </div>
+              </div>
+              <div class="twocol" style="margin-top:10px">
+                <div class="row range-row">
+                  <div>
+                    <label>Apertura comercial (0–100)</label>
+                    <input id="tradeOpen" type="range" min="0" max="100" step="1" value="70" />
+                  </div>
+                  <input id="tradeOpenOut" type="number" min="0" max="100" value="70" />
+                </div>
+                <div class="row range-row">
+                  <div>
+                    <label>Arancel promedio (%)</label>
+                    <input id="tariff" type="range" min="0" max="50" step="1" value="5" />
+                  </div>
+                  <input id="tariffOut" type="number" min="0" max="50" value="5" />
+                </div>
+              </div>
+            </details>
+
+            <div class="actions">
+              <button id="btn-save" class="ghost">Guardar escenario</button>
+              <button id="btn-load" class="ghost">Cargar escenario</button>
+              <input id="fileLoad" type="file" accept="application/json" style="display:none" />
+            </div>
+          </div>
+        </div>
+        <div class="footer">
+          <span class="note">Consejo: prueba <span class="kbd">Shift</span> + clic en "Simular 10 años" para activar eventos aleatorios intensos.</span>
+        </div>
+      </section>
+
+      <!-- RESULTADOS -->
+      <section class="card">
+        <div class="content">
+          <h2 id="cityTitle">Resultados — Nueva Aurora (Año 0)</h2>
+          <div class="metrics" id="metrics">
+            <div class="metric"><div class="label">PIB (total)</div><div class="value" id="m_gdp">—</div></div>
+            <div class="metric"><div class="label">PIB per cápita</div><div class="value" id="m_gdppc">—</div></div>
+            <div class="metric"><div class="label">Desempleo</div><div class="value" id="m_unemp">—</div></div>
+            <div class="metric"><div class="label">Índice de desigualdad</div><div class="value" id="m_ineq">—</div></div>
+            <div class="metric"><div class="label">Felicidad</div><div class="value" id="m_happy">—</div></div>
+            <div class="metric"><div class="label">Estabilidad</div><div class="value" id="m_stab">—</div></div>
+            <div class="metric"><div class="label">Ambiente</div><div class="value" id="m_env">—</div></div>
+            <div class="metric"><div class="label">Balanza comercial</div><div class="value" id="m_trade">—</div></div>
+            <div class="metric"><div class="label">Población</div><div class="value" id="m_pop">—</div></div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr; gap:12px; margin-top:14px">
+            <canvas id="chartGDP" height="120"></canvas>
+            <canvas id="chartSoc" height="120"></canvas>
+            <canvas id="chartTrade" height="120"></canvas>
+          </div>
+
+          <details style="margin-top:12px">
+            <summary>📘 ¿Cómo calcula el simulador?</summary>
+            <p class="note">Este simulador usa funciones simplificadas para educación. El crecimiento del PIB depende de: sistema económico (eficiencia), impuestos, regulación, educación, apertura comercial y recursos. La felicidad pondera democracia/autoritarismo, gasto social, desigualdad y cultura. La estabilidad combina sistema político, corrupción, desempleo y desigualdad. La desigualdad depende del sistema económico, impuestos, educación y corrupción. El ambiente relaciona regulación y extracción de recursos. La balanza comercial depende de la apertura, aranceles, recursos y combinación de sectores. Los eventos aleatorios (sequías, booms de commodities, protestas, innovación, etc.) alteran variables.</p>
+          </details>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha256-kc7c5tqY0+YTz4F8hRw5mK7G2m8vZPs+8dFQLhR6mWI=" crossorigin="anonymous"></script>
+  <script>
+  // ---------- UTIL ----------
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+  const fmt = new Intl.NumberFormat('es-CL');
+
+  // ---------- ESTADO ----------
+  const state = {
+    year: 0,
+    history: [], // {year, gdp, gdppc, unemp, ineq, happy, stab, env, trade, pop}
+    params: {}
+  };
+
+  const els = {
+    cityName: document.getElementById('cityName'),
+    political: document.getElementById('political'),
+    economic: document.getElementById('economic'),
+    tax: document.getElementById('tax'), taxOut: document.getElementById('taxOut'),
+    welfare: document.getElementById('welfare'), welfareOut: document.getElementById('welfareOut'),
+    regulation: document.getElementById('regulation'), regulationOut: document.getElementById('regulationOut'),
+    corruption: document.getElementById('corruption'), corruptionOut: document.getElementById('corruptionOut'),
+    society: document.getElementById('society'),
+    openness: document.getElementById('openness'), opennessOut: document.getElementById('opennessOut'),
+    education: document.getElementById('education'), educationOut: document.getElementById('educationOut'),
+    arts: document.getElementById('arts'), artsOut: document.getElementById('artsOut'),
+    resources: document.getElementById('resources'), resourcesOut: document.getElementById('resourcesOut'),
+    population: document.getElementById('population'), populationOut: document.getElementById('populationOut'),
+    exportSector: document.getElementById('exportSector'),
+    importSector: document.getElementById('importSector'),
+    tradeOpen: document.getElementById('tradeOpen'), tradeOpenOut: document.getElementById('tradeOpenOut'),
+    tariff: document.getElementById('tariff'), tariffOut: document.getElementById('tariffOut'),
+
+    title: document.getElementById('cityTitle'),
+    m: {
+      gdp: document.getElementById('m_gdp'), gdppc: document.getElementById('m_gdppc'), unemp: document.getElementById('m_unemp'),
+      ineq: document.getElementById('m_ineq'), happy: document.getElementById('m_happy'), stab: document.getElementById('m_stab'),
+      env: document.getElementById('m_env'), trade: document.getElementById('m_trade'), pop: document.getElementById('m_pop')
+    },
+
+    // buttons
+    runYear: document.getElementById('btn-run-year'),
+    run10: document.getElementById('btn-run-10'),
+    reset: document.getElementById('btn-reset'),
+    save: document.getElementById('btn-save'),
+    load: document.getElementById('btn-load'),
+    fileLoad: document.getElementById('fileLoad'),
+  };
+
+  // sync range <-> number
+  [[els.tax, els.taxOut],[els.welfare, els.welfareOut],[els.regulation, els.regulationOut],[els.corruption, els.corruptionOut],[els.openness, els.opennessOut],[els.education, els.educationOut],[els.arts, els.artsOut],[els.resources, els.resourcesOut],[els.population, els.populationOut],[els.tradeOpen, els.tradeOpenOut],[els.tariff, els.tariffOut]].forEach(([a,b])=>{
+    a.addEventListener('input', ()=> b.value = a.value);
+    b.addEventListener('input', ()=> a.value = b.value);
+  });
+
+  // ---------- MODELOS SIMPLIFICADOS ----------
+  function econEff(economic){
+    // Eficiencia base por sistema
+    return {market:1.10, mixed:1.0, command:0.9}[economic] || 1.0;
+  }
+  function polStability(political){
+    return {democracy:0.95, federal:0.97, theocracy:0.92, authoritarian:0.98, anarchy:0.6}[political] || 0.95;
+  }
+  function exportMultiplier(sector, resources){
+    const r = resources/100;
+    switch(sector){
+      case 'mining': return 1.0 + 0.8*r;
+      case 'agri': return 0.9 + 0.6*r;
+      case 'manufacturing': return 1.1 + 0.3*r;
+      case 'services': return 1.05;
+      case 'tech': return 1.2;
+      default: return 1.0;
+    }
+  }
+  function importPressure(sector){
+    return {capital:1.2, consumer:1.0, energy:1.3, food:0.9, tech:1.15}[sector] || 1.0;
+  }
+
+  function simulateYear(randomEvents=false){
+    const p = collectParams();
+    // PIB potencial base (miles de millones) según población y eficiencia
+    let baseProd = 25 * p.population; // 25k USD per cápita aproximado en mixto base
+    baseProd *= econEff(p.economic);
+
+    // Efectos de política económica
+    const tax = p.tax/100, reg = p.regulation/100, edu = p.education/100, open = p.tradeOpen/100, arts = p.arts/100;
+    const corr = p.corruption/100, welfare = p.welfare/100, opp = p.openness/100, res = p.resources/100;
+
+    // impuestos: curva en U invertida (Laffer simplificado)
+    const taxBoost = 1 - Math.abs(tax - 0.25) * 0.8; // máximo cercano al 25%
+    // regulación: óptimo intermedio
+    const regBoost = 1 - Math.abs(reg - 0.45) * 0.6;
+    // educación abre productividad a largo plazo
+    const eduBoost = 1 + (edu * 1.6);
+    const openBoost = 1 + (open * 0.5) - (p.tariff/100)*0.3;
+
+    // export/import
+    const expMul = exportMultiplier(p.exportSector, p.resources);
+    const impMul = importPressure(p.importSector);
+
+    let gdp = baseProd * taxBoost * regBoost * eduBoost * openBoost * (1 - corr*0.4) * (0.95 + res*0.1) * (1 + arts*0.2) * expMul / (1 + (impMul-1)*0.2);
+
+    // Choques aleatorios
+    let news = [];
+    if(randomEvents){
+      const roll = Math.random();
+      if(roll < 0.15){ gdp *= 0.94; news.push('📉 Protestas sociales reducen la actividad'); }
+      else if(roll < 0.30){ gdp *= 1.06; news.push('🚀 Boom tecnológico impulsa la productividad'); }
+      else if(roll < 0.45){ gdp *= 1 + res*0.05; news.push('⛏️ Súper ciclo de commodities'); }
+      else if(roll < 0.60){ gdp *= 0.96; news.push('🌪️ Evento climático extremo afecta producción'); }
+      else if(roll < 0.70){ gdp *= 1.03; news.push('🤝 Nuevo tratado comercial'); }
+    }
+
+    // Desempleo (baja con crecimiento, sube con regulación extrema/corrupción)
+    let unemp = 0.12 - (gdp/(baseProd) - 1)*0.05 + (reg-0.5)*0.06 + corr*0.05;
+    unemp = clamp(unemp, 0.02, 0.30);
+
+    // Desigualdad
+    let ineq = 0.38; // Gini base
+    ineq += (p.economic==='market'? +0.05 : p.economic==='command'? -0.04 : 0);
+    ineq -= tax*0.08 + welfare*0.10 + edu*0.05;
+    ineq += corr*0.10;
+    ineq = clamp(ineq, 0.20, 0.60);
+
+    // Felicidad (0-100)
+    let happy = 55;
+    happy += (p.political==='democracy'? +8 : p.political==='authoritarian'? -8 : p.political==='anarchy'? -15 : +2);
+    happy += -unemp*80 + (1-ineq)*20 + welfare*40 + opp*10 + arts*20;
+    happy -= corr*40;
+    happy = clamp(happy, 5, 95);
+
+    // Estabilidad (0-100)
+    let stab = 60 * polStability(p.political);
+    stab += -unemp*60 - ineq*30 - corr*50 + regBoost*10;
+    stab = clamp(stab, 5, 95);
+
+    // Ambiente (0-100)
+    let env = 60 + (1-reg)*-30 + reg*20 - res*10 + edu*5;
+    env = clamp(env, 5, 95);
+
+    // Comercio exterior (miles de millones)
+    let exports = gdp * (0.15 + open*0.35) * expMul;
+    let imports = gdp * (0.14 + open*0.30) * impMul * (1 + p.tariff/200 * -0.3);
+    let trade = exports - imports;
+
+    // población crece con felicidad y estabilidad
+    let popGrowth = 0.003 + (happy-50)/10000 + (stab-50)/20000;
+    let population = clamp(p.population * (1 + popGrowth), 0.1, 1e6);
+
+    const gdppc = (gdp*1e9) / (population*1e6); // USD por persona
+
+    state.year += 1;
+
+    const rec = {
+      year: state.year, gdp, gdppc, unemp, ineq, happy, stab, env, trade, pop:population,
+      news
+    };
+    state.params = p; // keep last
+    state.history.push(rec);
+    render(rec);
+  }
+
+  function collectParams(){
+    return {
+      cityName: els.cityName.value.trim() || 'Ciudad',
+      political: els.political.value,
+      economic: els.economic.value,
+      tax: parseFloat(els.tax.value),
+      welfare: parseFloat(els.welfare.value),
+      regulation: parseFloat(els.regulation.value),
+      corruption: parseFloat(els.corruption.value),
+      society: els.society.value,
+      openness: parseFloat(els.openness.value),
+      education: parseFloat(els.education.value),
+      arts: parseFloat(els.arts.value),
+      resources: parseFloat(els.resources.value),
+      population: parseFloat(els.population.value),
+      exportSector: els.exportSector.value,
+      importSector: els.importSector.value,
+      tradeOpen: parseFloat(els.tradeOpen.value),
+      tariff: parseFloat(els.tariff.value)
+    };
+  }
+
+  // ---------- RENDER ----------
+  let gdpChart, socChart, tradeChart;
+
+  function initCharts(){
+    const ctxGDP = document.getElementById('chartGDP');
+    const ctxSoc = document.getElementById('chartSoc');
+    const ctxTrade = document.getElementById('chartTrade');
+
+    gdpChart = new Chart(ctxGDP, { type:'line', data: { labels:[], datasets:[{ label:'PIB (miles de millones USD)', data:[], tension:0.25 }]}, options:{plugins:{legend:{display:true}}, scales:{x:{grid:{display:false}}, y:{ ticks:{ callback:v=>'$'+fmt.format(v) }}}});
+    socChart = new Chart(ctxSoc, { type:'line', data: { labels:[], datasets:[{ label:'Felicidad', data:[], tension:0.25 }, { label:'Estabilidad', data:[], tension:0.25 }, { label:'Ambiente', data:[], tension:0.25 }]}, options:{plugins:{legend:{display:true}}, scales:{x:{grid:{display:false}}, y:{ suggestedMin:0, suggestedMax:100 }}}});
+    tradeChart = new Chart(ctxTrade, { type:'bar', data: { labels:[], datasets:[{ label:'Balanza comercial (exp - imp)', data:[] }]}, options:{plugins:{legend:{display:true}}, scales:{x:{grid:{display:false}}, y:{ ticks:{ callback:v=> (v>=0?'+':'')+'$'+fmt.format(v) }}}});
+  }
+
+  function render(rec){
+    const p = state.params;
+    els.title.textContent = `Resultados — ${p.cityName} (Año ${state.year})`;
+
+    els.m.gdp.textContent = '$' + fmt.format(rec.gdp.toFixed(2)) + ' B';
+    els.m.gdppc.textContent = '$' + fmt.format(rec.gdppc.toFixed(0));
+    els.m.unemp.textContent = (rec.unemp*100).toFixed(1) + '%';
+    els.m.ineq.textContent = rec.ineq.toFixed(2);
+    els.m.happy.textContent = rec.happy.toFixed(0);
+    els.m.stab.textContent = rec.stab.toFixed(0);
+    els.m.env.textContent = rec.env.toFixed(0);
+    els.m.trade.textContent = (rec.trade>=0?'+':'')+'$' + fmt.format(rec.trade.toFixed(2)) + ' B';
+    els.m.pop.textContent = fmt.format(rec.pop.toFixed(2)) + ' M';
+
+    // charts
+    const label = 'Año ' + rec.year;
+    gdpChart.data.labels.push(label);
+    gdpChart.data.datasets[0].data.push(parseFloat(rec.gdp.toFixed(2)));
+    gdpChart.update();
+
+    socChart.data.labels.push(label);
+    socChart.data.datasets[0].data.push(rec.happy);
+    socChart.data.datasets[1].data.push(rec.stab);
+    socChart.data.datasets[2].data.push(rec.env);
+    socChart.update();
+
+    tradeChart.data.labels.push(label);
+    tradeChart.data.datasets[0].data.push(parseFloat(rec.trade.toFixed(2)));
+    tradeChart.update();
+
+    if(rec.news && rec.news.length){
+      const box = document.createElement('div');
+      box.className = 'chips';
+      rec.news.forEach(n=>{ const c = document.createElement('div'); c.className='chip'; c.textContent=n; box.appendChild(c);});
+      document.querySelector('.card .content').appendChild(box);
+      // remove after a few seconds
+      setTimeout(()=>box.remove(), 6000);
+    }
+  }
+
+  function resetAll(){
+    state.year = 0; state.history = [];
+    // reset charts
+    gdpChart.data.labels = []; gdpChart.data.datasets[0].data = []; gdpChart.update();
+    socChart.data.labels = []; socChart.data.datasets.forEach(d=>d.data=[]); socChart.update();
+    tradeChart.data.labels = []; tradeChart.data.datasets[0].data = []; tradeChart.update();
+    els.title.textContent = `Resultados — ${els.cityName.value} (Año 0)`;
+    // primera corrida para inicializar métricas
+    simulateYear(false); state.year = 0; // revertir año sumado
+    // borrar último punto de los charts
+    [gdpChart, socChart, tradeChart].forEach(ch=>{ ch.data.labels.pop(); ch.data.datasets.forEach(d=>d.data.pop()); ch.update(); });
+    // limpiar chips de noticias
+    document.querySelectorAll('.chip').forEach(e=>e.remove());
+  }
+
+  // ---------- GUARDAR/CARGAR ----------
+  function saveScenario(){
+    const data = { params: collectParams(), history: state.history };
+    const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${data.params.cityName.replace(/\s+/g,'_')}_escenario.json`;
+    a.click();
+  }
+  function loadScenario(file){
+    const reader = new FileReader();
+    reader.onload = () => {
+      const obj = JSON.parse(reader.result);
+      const p = obj.params || {};
+      // set form
+      Object.entries(p).forEach(([k,v])=>{
+        if(k in els){ els[k].value = v; }
+      });
+      // ranges linked to numbers
+      [[els.tax, els.taxOut],[els.welfare, els.welfareOut],[els.regulation, els.regulationOut],[els.corruption, els.corruptionOut],[els.openness, els.opennessOut],[els.education, els.educationOut],[els.arts, els.artsOut],[els.resources, els.resourcesOut],[els.population, els.populationOut],[els.tradeOpen, els.tradeOpenOut],[els.tariff, els.tariffOut]].forEach(([a,b])=> b.value = a.value);
+
+      // reset and replay history
+      resetAll();
+      (obj.history||[]).forEach((rec)=>{ state.params = collectParams(); state.year = rec.year-1; render(rec); state.history.push(rec); state.year = rec.year; });
+    };
+    reader.readAsText(file);
+  }
+
+  // ---------- EVENTOS UI ----------
+  els.runYear.addEventListener('click', ()=> simulateYear(false));
+  els.run10.addEventListener('click', (ev)=>{
+    const intense = ev.shiftKey; // Shift + click => eventos fuertes
+    for(let i=0;i<10;i++) simulateYear(true || intense);
+  });
+  els.reset.addEventListener('click', resetAll);
+  els.save.addEventListener('click', saveScenario);
+  els.load.addEventListener('click', ()=> els.fileLoad.click());
+  els.fileLoad.addEventListener('change', (e)=>{ const f=e.target.files[0]; if(f) loadScenario(f); });
+
+  // ---------- INIT ----------
+  initCharts();
+  resetAll();
+  </script>
+</body>
+</html>
